@@ -1,21 +1,3 @@
---[[
-	WaffenWare — Project Delta Backend (headless)
-	Source: WaffenWare.PD v1.7c (project_delta) — UI stripped / features kept
-
-	Load from WaffenWare:
-	  getgenv().WW_PD_BackendURL = "https://raw.githubusercontent.com/.../WW_PD_Backend.lua"
-	  -- then main script HttpGets this file
-
-	API (after load):
-	  getgenv().WW_PD.Ready
-	  getgenv().WW_PD.Set(path, value)   -- e.g. "combat.aiming.silent_aim", true
-	  getgenv().WW_PD.Get(path)
-	  getgenv().WW_PD.State             -- full r384-compatible table
-	  getgenv().WW_PD.Destroy()
-
-	No backtrack menu / intro / watermark UI is shown.
-]]
-
 local r273, r95, r124, r275, r276, r277, r278, r27, r179, r281
 local r282, r283, r284, r285, r286, r26, r287, r155, r25, r28
 local r96, r289, r290, r97, r119, r23, r24, r292, r22, r293
