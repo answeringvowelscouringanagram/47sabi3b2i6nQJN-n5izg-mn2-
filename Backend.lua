@@ -15530,98 +15530,131 @@ do
 		r384.framework.data = s14
 	end
 
-	local r6_4 = r384.framework.fps.updateClient
+	-- Safe gun-mod hook: retry until framework.fps exists (was nil at load → mods never installed)
+	r384.framework = r384.framework or {}
+	r384.framework._updateHooked = false
 
-	r384.framework.fps.updateClient = function(...)
-		local s3 = {
-			...,
-		}
-
-		local s32 = s3[1]
-		local s8 = r384.framework.data.springs
-		local s9 = r384.framework.old.springs
-
-		if r384.combat.gun_mods.rapid_fire.enabled then
-			s32.FireRate = 1 / r384.combat.gun_mods.rapid_fire.value
+	local function __WW_installGunModHook()
+		if r384.framework._updateHooked then return true end
+		r6_3()
+		r353.new_framework()
+		local fps = r384.framework.fps
+		if type(fps) ~= "table" or type(fps.updateClient) ~= "function" then
+			return false
 		end
-
-		if r384.combat.gun_mods.instant_aim and rawget(s32, "AimInSpeed") and rawget(s32, "AimOutSpeed") then
-			s32.AimInSpeed = 0
-			s32.AimOutSpeed = 0
+		if fps._ww_hooked then
+			r384.framework._updateHooked = true
+			return true
 		end
-
-		if r384.combat.gun_mods.unlock_firemodes and rawget(s32, "FireModes") then
-			s32.FireModes = { "Auto", "Semi" }
+		local r6_4 = fps.updateClient
+		fps.updateClient = function(...)
+			local s3 = { ... }
+			local s32 = s3[1]
+			if type(s32) == "table" then
+				if r384.combat.gun_mods.rapid_fire.enabled then
+					local rate = tonumber(r384.combat.gun_mods.rapid_fire.value) or 12
+					if rate < 1 then rate = 1 end
+					s32.FireRate = 1 / rate
+				end
+				if r384.combat.gun_mods.instant_aim then
+					if rawget(s32, "AimInSpeed") ~= nil then s32.AimInSpeed = 0 end
+					if rawget(s32, "AimOutSpeed") ~= nil then s32.AimOutSpeed = 0 end
+					if rawget(s32, "AimSpeed") ~= nil then s32.AimSpeed = 99 end
+				end
+				if r384.combat.gun_mods.unlock_firemodes and rawget(s32, "FireModes") then
+					s32.FireModes = { "Auto", "Semi" }
+				end
+				if r384.combat.gun_mods.remove_spread then
+					if rawget(s32, "AccuracyDeviation") ~= nil then s32.AccuracyDeviation = 0 end
+					if rawget(s32, "Spread") ~= nil then s32.Spread = 0 end
+					if rawget(s32, "HipFireSpread") ~= nil then s32.HipFireSpread = 0 end
+				end
+				if r384.combat.gun_mods.remove_obstructions and rawget(s32, "TouchWallPosY") then
+					s32.TouchWallPosY = 0
+					s32.TouchWallPosZ = 0
+					s32.TouchWallRotX = 0
+					s32.TouchWallRotY = 0
+				end
+			end
+			local data = r384.framework.data
+			if data and type(data.springs) == "table" then
+				local s8 = data.springs
+				local s9 = r384.framework.old and r384.framework.old.springs
+				local function zeroSpring(sp)
+					if type(sp) == "table" then
+						pcall(function() sp.Force = 0 end)
+						pcall(function() sp.Speed = 0 end)
+						pcall(function()
+							if typeof(sp.Position) == "Vector3" then sp.Position = Vector3.zero end
+						end)
+					end
+				end
+				if r384.combat.gun_mods.no_recoil then
+					zeroSpring(s8.cameraRecoil)
+					zeroSpring(s8.recoilRot)
+				elseif s9 then
+					pcall(function()
+						if s8.cameraRecoil and s9.cameraRecoil then
+							s8.cameraRecoil.Force = s9.cameraRecoil.Force
+							s8.cameraRecoil.Speed = s9.cameraRecoil.Speed
+						end
+						if s8.recoilRot and s9.recoilRot then
+							s8.recoilRot.Force = s9.recoilRot.Force
+							s8.recoilRot.Speed = s9.recoilRot.Speed
+						end
+					end)
+				end
+				if r384.combat.gun_mods.no_sway then
+					zeroSpring(s8.sway)
+				elseif s9 and s9.sway and s8.sway then
+					pcall(function()
+						s8.sway.Force = s9.sway.Force
+						s8.sway.Speed = s9.sway.Speed
+					end)
+				end
+				if r384.combat.gun_mods.no_bobbing then
+					zeroSpring(s8.jumpTilt)
+					zeroSpring(s8.walkCycle)
+					zeroSpring(s8.sprintCycle)
+					zeroSpring(s8.strafeTilt)
+				end
+				if r384.combat.gun_mods.instant_lean and s8.leanAlpha then
+					pcall(function() s8.leanAlpha.Force = 25; s8.leanAlpha.Speed = 50 end)
+				end
+				if r384.combat.gun_mods.remove_obstructions then
+					zeroSpring(s8.wallTouchTilt)
+				end
+			end
+			return r6_4(unpack(s3))
 		end
-
-		if r384.combat.gun_mods.remove_obstructions and rawget(s32, "TouchWallPosY") then
-			s32.TouchWallPosY = 0
-			s32.TouchWallPosZ = 0
-			s32.TouchWallRotX = 0
-			s32.TouchWallRotY = 0
-		end
-
-		if r384.framework.data then
-			if r384.combat.gun_mods.instant_lean then
-				s8.leanAlpha.Force = 25
-				s8.leanAlpha.Speed = 50
-			else
-				s8.leanAlpha.Force = 50
-				s8.leanAlpha.Speed = 4
+		fps._ww_hooked = true
+		r384.framework._updateHooked = true
+		-- snapshot original springs once
+		pcall(function()
+			if r384.framework.data and r384.framework.data.springs and not r384.framework.old then
+				r384.framework.old = { springs = {} }
+				for name, spring in pairs(r384.framework.data.springs) do
+					if type(spring) == "table" then
+						r384.framework.old.springs[name] = {
+							Force = rawget(spring, "Force"),
+							Speed = rawget(spring, "Speed"),
+						}
+					end
+				end
 			end
-
-			if r384.combat.gun_mods.no_bobbing then
-				s8.jumpTilt.Force = 0
-				s8.jumpTilt.Speed = 0
-				s8.walkCycle.Speed = 0
-				s8.walkCycle.Force = 0
-				s8.sprintCycle.Speed = 0
-				s8.sprintCycle.Force = 0
-				s8.strafeTilt.Speed = 0
-				s8.strafeTilt.Force = 0
-			else
-				s8.jumpTilt.Force = s9.jumpTilt.Force
-				s8.jumpTilt.Speed = s9.jumpTilt.Speed
-				s8.walkCycle.Speed = s9.walkCycle.Speed
-				s8.walkCycle.Force = s9.walkCycle.Force
-				s8.sprintCycle.Speed = s9.sprintCycle.Speed
-				s8.sprintCycle.Force = s9.sprintCycle.Force
-				s8.strafeTilt.Speed = s9.strafeTilt.Speed
-				s8.strafeTilt.Force = s9.strafeTilt.Force
-			end
-
-			if r384.combat.gun_mods.no_recoil then
-				s8.cameraRecoil.Force = 0
-				s8.cameraRecoil.Speed = 0
-				s8.recoilRot.Force = 0
-				s8.recoilRot.Speed = 0
-			else
-				s8.cameraRecoil.Force = s9.cameraRecoil.Force
-				s8.cameraRecoil.Speed = s9.cameraRecoil.Speed
-				s8.recoilRot.Force = s9.recoilRot.Force
-				s8.recoilRot.Speed = s9.recoilRot.Speed
-			end
-
-			if r384.combat.gun_mods.no_sway then
-				s8.sway.Position = r24(0, 0, 0)
-				s8.sway.Force = 0
-				s8.sway.Speed = 0
-			else
-				s8.sway.Force = s9.sway.Force
-				s8.sway.Speed = s9.sway.Speed
-			end
-
-			if r384.combat.gun_mods.remove_obstructions then
-				s8.wallTouchTilt.Force = 0
-				s8.wallTouchTilt.Speed = 0
-			else
-				s8.wallTouchTilt.Force = s9.wallTouchTilt.Force
-				s8.wallTouchTilt.Speed = s9.wallTouchTilt.Speed
-			end
-		end
-
-		return r6_4(unpack(s3))
+		end)
+		return true
 	end
+
+	pcall(__WW_installGunModHook)
+	task.spawn(function()
+		for _ = 1, 40 do
+			if r384.framework._updateHooked then break end
+			task.wait(0.5)
+			pcall(__WW_installGunModHook)
+		end
+	end)
+	getgenv().WW_PD_RefreshFramework = __WW_installGunModHook
 
 	r353.new_framework()
 
@@ -16717,16 +16750,15 @@ do
 			if type(r384) ~= "table" then return false end
 			local p = ALIASES[path] or path
 			if type(p) ~= "string" or p == "" then return false end
-			-- Block overlay / ESP / floating-panel paths (stripped)
 			local pl = string.lower(p)
-			if string.find(pl, "esp", 1, true)
+			-- Only block pure overlay/ESP panel paths (not gun_mods / aiming)
+			if (string.find(pl, ".esp.", 1, true) or pl:match("^esp%.") or pl:match("%.esp$"))
 				or string.find(pl, "crosshair", 1, true)
 				or string.find(pl, "snapline", 1, true)
 				or string.find(pl, "bullet_tracer", 1, true)
-				or string.find(pl, "fov_enabled", 1, true)
 				or string.find(pl, "hitmarker", 1, true)
 				or string.find(pl, "watermark", 1, true)
-				or string.find(pl, "inventory", 1, true)
+				or string.find(pl, "inventory_viewer", 1, true)
 				or string.find(pl, "session_data", 1, true)
 				or string.find(pl, "player_indicator", 1, true)
 				or string.find(pl, "look_vector", 1, true)
@@ -16737,6 +16769,14 @@ do
 			pcall(function()
 				if r100 then r100.menu_opened = false end
 			end)
+			-- Re-ensure gun mod hook after any combat.gun_mods write
+			if ok and string.find(pl, "gun_mods", 1, true) then
+				pcall(function()
+					if getgenv().WW_PD_RefreshFramework then
+						getgenv().WW_PD_RefreshFramework()
+					end
+				end)
+			end
 			return ok == true
 		end,
 		Get = function(path)
