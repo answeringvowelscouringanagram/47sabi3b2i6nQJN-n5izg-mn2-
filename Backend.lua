@@ -16,7 +16,7 @@ do
 	loadstring("        function LPH_NO_VIRTUALIZE(f) return f end;\r\n    ")()
 	getgenv().debug_load = getgenv().debug_load or false
 	if getgenv().WW_PD and getgenv().WW_PD.Ready then
-		warn("[WaffenWare:PD] backend already loaded")
+		-- quiet
 		return
 	end
 	getgenv().WW_PD_Loading = true
@@ -301,13 +301,13 @@ do
 			easing_direction_index = { "In", "Out", "InOut" },
 			module_names = { fonts = "pd_backend.fonts", configs = "pd_backend.configs", sounds = "pd_backend.sounds", images = "pd_backend.images", hitmarkers = "pd_backend.hitmarkers" },
 			checks = {
-				first_time = not isfolder("WAFFENWARE UNIVERSAL/pd_backend"),
+				first_time = false, -- never run first-time asset import
 				modules = {
-					fonts = isfolder("WAFFENWARE UNIVERSAL/pd_backend/fonts"),
-					configs = isfolder("WAFFENWARE UNIVERSAL/pd_backend/configs"),
-					sounds = isfolder("WAFFENWARE UNIVERSAL/pd_backend/sounds"),
-					images = isfolder("WAFFENWARE UNIVERSAL/pd_backend/images"),
-					hitmarkers = isfolder("WAFFENWARE UNIVERSAL/pd_backend/hitmarkers"),
+					fonts = true,
+					configs = true,
+					sounds = true,
+					images = true,
+					hitmarkers = true,
 				},
 			},
 			flags = {},
@@ -406,14 +406,14 @@ do
 
 		r357 = {
 			preset = {
-				outline = r297("#0A0A0A"),
-				inline = r297("#222222"),
-				accent = r297("#FF627F"),
-				high_contrast = r297("#0D0D0D"),
-				low_contrast = r297("#101010"),
-				text = r297("#E0E0E0"),
+				outline = r297("#30343C"),
+				inline = r297("#22252E"),
+				accent = r297("#5582D7"),
+				high_contrast = r297("#2A2D36"),
+				low_contrast = r297("#0C0D10"),
+				text = r297("#F5F5FA"),
 				text_outline = r297("#000000"),
-				glow = r297("#FF627F"),
+				glow = r297("#A0D2FF"),
 			},
 			utility = {
 				outline = {
@@ -526,7 +526,7 @@ do
 			["WAFFENWARE UNIVERSAL/pd_backend"] = { "fonts", "configs", "sounds", "hitsounds", "images" },
 		}
 
-		r100.loading_data = { delay = 0.15, retries = 3, retry_delay = 1, needs_download = false }
+		r100.loading_data = { delay = 0, retries = 1, retry_delay = 0, needs_download = false }
 		r100.flash_data = {}
 		r100.color_animations = {}
 		r100.__index = r100
@@ -559,191 +559,26 @@ do
 		end
 
 		r351.try_download = function(s10)
-			for s2 = 1, r100.loading_data.retries do
-				local s11, s12 = pcall(function()
-					return r269:HttpGet(s10)
-				end)
-
-				if s11 and s12 and #s12 > 0 then
-					return s12
-				end
-
-				if s2 < r100.loading_data.retries then
-					task.wait(r100.loading_data.retry_delay * s2)
-				end
-			end
-
+			-- Permanent no-op: headless backend never downloads assets
 			return nil
 		end
 
 		r351.download_assets = function(s26, s27, s28)
-			local s2 = {
-				sounds = r100.click_sounds,
-				hitsounds = r100.hitsounds,
-				images = r100.images,
-				hitmarkers = r100.images.hitmarkers,
-			}
-
-			local s9 = "https://raw.githubusercontent.com/backtrack-tech/WaffenWare.PD/main/" .. (({ sounds = "storage", images = "storage", hitsounds = "hitsounds", hitmarkers = "hitmarkers" })[s27] or "storage") .. "/"
-			local s1_1 = r100.directory .. "/" .. s27
-			local s11 = s2[s27]
-			if not s11 then
-				return
-			end
-
-			if not isfolder(s1_1) then
-				makefolder(s1_1)
-			end
-
-			for _, s4 in r1_2, s26, nil do
-				local s24 = ("%s/%s%s"):format(s1_1, s4, s28)
-
-				if not isfile(s24) then
-					local s25 = r351.try_download(s9 .. s4 .. s28, s4)
-					if not s25 then
-						continue
-					end
-					local s22, s23 = pcall(writefile, s24, s25)
-					if not s22 then
-						warn("write failed: " .. s4 .. " | " .. r324(s23))
-						continue
-					end
-					task.wait(r100.loading_data.delay)
-				end
-
-				local s13 = nil
-
-				local s26_1, s27_1 = pcall(function()
-					s13 = getcustomasset(s24)
-				end)
-
-				if not s26_1 then
-					warn("asset load failed: " .. s4 .. " | " .. r324(s27_1))
-				else
-					s11[s4:gsub("_", " "):gsub("(%a)([%w_']*)", function(t6, t7)
-						return t6:upper() .. t7:lower()
-					end)] = s13
-				end
-			end
+			-- Headless: no UI assets needed — skip all downloads (was very slow)
+			return
 		end
 
-		for _, r4_1 in r1_2, r12.sound_names, nil do
-			if not isfile(r100.directory .. "/sounds/" .. r4_1 .. ".mp3") then
-				r100.loading_data.needs_download = true
-				break
-			end
+		-- Force skip asset pipeline
+		r100.loading_data.needs_download = false
+		-- sounds / hitsounds / images / hitmarkers: not downloaded
+
+		r351.register_font = function(...)
+			return nil -- register_font no-op headless
 		end
 
-		if not r100.loading_data.needs_download then
-			for _, r4_2 in r1_2, r12.hitsound_names, nil do
-				if not isfile(r100.directory .. "/hitsounds/" .. r4_2 .. ".mp3") then
-					r100.loading_data.needs_download = true
-					break
-				end
-			end
-		end
-
-		if not r100.loading_data.needs_download then
-			for _, r4_3 in r1_2, r12.image_names, nil do
-				if not isfile(r100.directory .. "/images/" .. r4_3 .. ".png") then
-					r100.loading_data.needs_download = true
-					break
-				end
-			end
-		end
-
-		if not r100.loading_data.needs_download then
-			for _, r4_4 in r1_2, r12.hitmarker_names, nil do
-				if not isfile(r100.directory .. "/hitmarkers/" .. r4_4 .. ".png") then
-					r100.loading_data.needs_download = true
-					break
-				end
-			end
-		end
-
-		if r100.loading_data.needs_download then
-			warn("[WaffenWare:PD] downloading assets")
-		end
-
-		r351.download_assets(r12.sound_names, "sounds", ".mp3")
-		r351.download_assets(r12.hitsound_names, "hitsounds", ".mp3")
-		r351.download_assets(r12.image_names, "images", ".png")
-		-- hitmarker assets skipped (overlay stripped)
-
-		r351.register_font = function(s33, s34, s35, s36)
-			local s1 = r100.directory .. "/fonts/"
-
-			if not isfolder(s1) then
-				makefolder(s1)
-			end
-
-			local s2 = s1 .. s36.id
-			local s3 = s1 .. s33 .. ".font"
-
-			if not isfile(s2) then
-				if not s36.font then
-					return
-				end
-				writefile(s2, s36.font)
-			end
-
-			if isfile(s3) then
-				delfile(s3)
-			end
-
-			local s4 = nil
-
-			local s36_1, s37 = pcall(function()
-				s4 = getcustomasset(s2)
-			end)
-
-			if not s36_1 then
-				warn("asset load failed: " .. s33 .. " | " .. r324(s37))
-				return
-			end
-
-			writefile(s3, r279:JSONEncode({
-				name = s33,
-				faces = {
-					{ name = "Normal", weight = s34, style = s35, assetId = s4 },
-				},
-			}))
-
-			return getcustomasset(s3)
-		end
-
-		for r11_1, r12_1 in r1_2, r11, nil do
-			local r53 = { id = r12_1, font = nil }
-
-			if not isfile(r12_1) then
-				local r2_1, r3_5 = pcall(function()
-					return r269:HttpGet("https://github.com/backtrack-tech/WaffenWare.PD/raw/main/fonts/" .. r12_1)
-				end)
-
-				if not r2_1 or not r3_5 then
-					warn("request failed: " .. r11_1)
-					continue
-				end
-				task.wait(r100.loading_data.delay)
-				r53.font = r3_5
-			else
-				local r2_3, r3_6 = pcall(readfile, r12_1)
-				if not r2_3 then
-					warn("read failed: " .. r11_1)
-					continue
-				end
-				r53.font = r3_6
-			end
-
-			local r49 = r351.register_font(r11_1, 400, "Normal", r53)
-
-			if r49 then
-				r347[r11_1] = Font.new(r49, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			end
-		end
-	end
-
-	r100.font = r347.Tahoma
+		
+		-- font download loop fully removed (headless)
+			r100.font = r347.Tahoma
 
 	r7 = function(s6, s7)
 		local s2 = Instance.new(s6)
@@ -764,9 +599,9 @@ do
 	end
 
 	if r351.is_debug() then
-		print("[WaffenWare:PD] running debug on " .. r324(identifyexecutor() or "unknown executor"))
-		print("[WaffenWare:PD] downloaded assets")
-		print("[WaffenWare:PD] loading library functions")
+	-- quiet
+	-- quiet
+	-- quiet
 		r337(0.15)
 	end
 
@@ -1430,7 +1265,7 @@ do
 	end
 
 	if r351.is_debug() then
-		print("[WaffenWare:PD] loading ui")
+	-- quiet
 		r337(0.15)
 	end
 
@@ -8850,7 +8685,7 @@ do
 
 			local s19 = {
 				enabled = false,
-				text_color = r116(255, 98, 127),
+				text_color = r116(85, 130, 215),
 				outline_color = r116(0, 0, 0),
 				text_transparency = 0,
 				outline_transparency = 0,
@@ -9057,7 +8892,7 @@ do
 	end
 
 	if r351.is_debug() then
-		print("[WaffenWare:PD] loading cheat")
+	-- quiet
 		r337(0.15)
 	end
 
@@ -9219,29 +9054,29 @@ do
 			visualization = {
 				fov_enabled = false,
 				thickness = 1,
-				fov_color_1 = r116(255, 98, 127),
-				fov_color_2 = r116(203, 79, 104),
+				fov_color_1 = r116(85, 130, 215),
+				fov_color_2 = r116(50, 90, 160),
 				fov_transparency_1 = 0,
 				fov_transparency_2 = 0,
 				fov_fill = false,
-				fov_fill_color_1 = r116(255, 98, 127),
-				fov_fill_color_2 = r116(203, 79, 104),
+				fov_fill_color_1 = r116(85, 130, 215),
+				fov_fill_color_2 = r116(50, 90, 160),
 				fov_fill_transparency_1 = 0.5,
 				fov_fill_transparency_2 = 0.5,
 				fov_outline = false,
 				fov_outline_color = r116(0, 0, 0),
 				fov_outline_transparency = 0,
 				fov_fill_glow = false,
-				fill_glow_color_1 = r116(255, 98, 127),
-				fill_glow_color_2 = r116(203, 79, 104),
+				fill_glow_color_1 = r116(85, 130, 215),
+				fill_glow_color_2 = r116(50, 90, 160),
 				fill_glow_transparency_1 = 0.5,
 				fill_glow_transparency_2 = 0.5,
 				spin_gradients = false,
 				spin_speed = 1,
 				snapline_enabled = false,
 				snapline_thickness = 1,
-				snapline_color_1 = r116(255, 98, 127),
-				snapline_color_2 = r116(203, 79, 104),
+				snapline_color_1 = r116(85, 130, 215),
+				snapline_color_2 = r116(50, 90, 160),
 				snapline_transparency_1 = 0,
 				snapline_transparency_2 = 0,
 				snapline_outline = false,
@@ -9249,8 +9084,8 @@ do
 				snapline_outline_transparency = 0,
 				bullet_tracers = {
 					enabled = false,
-					color_1 = r116(255, 98, 127),
-					color_2 = r116(203, 79, 104),
+					color_1 = r116(85, 130, 215),
+					color_2 = r116(50, 90, 160),
 					transparency_1 = 0,
 					transparency_2 = 0,
 					lifetime = 1.5,
@@ -9266,7 +9101,7 @@ do
 				hitmarkers = {
 					enabled = false,
 					image = "Arrow",
-					color = r116(255, 98, 127),
+					color = r116(85, 130, 215),
 					transparency = 0,
 					outline = true,
 					color = r116(0, 0, 0),
@@ -9276,14 +9111,14 @@ do
 				bullet_impacts = {
 					enabled = false,
 					material = "ForceField",
-					color = r116(255, 98, 127),
+					color = r116(85, 130, 215),
 					transparency = 0,
 					lifetime = 1.5,
 				},
 				hit_vfx = {
 					enabled = false,
 					particles = { "Shards" },
-					color = r116(255, 98, 127),
+					color = r116(85, 130, 215),
 					lifetime = 0.3,
 					rate = 40,
 				},
@@ -9355,7 +9190,7 @@ do
 						enabled = false,
 						use_tween = false,
 						color = {
-							c = r116(255, 98, 127),
+							c = r116(85, 130, 215),
 							t = 0,
 							f = 1.5,
 						},
@@ -9470,11 +9305,11 @@ do
 			viewmodel = {
 				enabled = false,
 				weapon_enabled = false,
-				weapon_color = r116(255, 98, 127),
+				weapon_color = r116(85, 130, 215),
 				weapon_transparency = 0,
 				weapon_material = "ForceField",
 				arms_enabled = false,
-				arms_color = r116(255, 98, 127),
+				arms_color = r116(85, 130, 215),
 				arms_transparency = 0,
 				arms_material = "ForceField",
 				remove_clothing = false,
@@ -9482,11 +9317,11 @@ do
 				highlight = {
 					enabled = false,
 					fill = {
-						color = r116(255, 98, 127),
+						color = r116(85, 130, 215),
 						t = 0,
 					},
 					outline = {
-						color = r116(255, 98, 127),
+						color = r116(85, 130, 215),
 						t = 0,
 					},
 				},
@@ -9498,7 +9333,7 @@ do
 				override_whiz = false,
 				whiz_volume = 0.5,
 				player_chams = false,
-				player_color = r116(255, 98, 127),
+				player_color = r116(85, 130, 215),
 				player_transparency = 0,
 				player_material = "ForceField",
 				remove_clothing = false,
@@ -9518,9 +9353,9 @@ do
 			},
 			crosshair = {
 				enabled = false,
-				color_1 = r116(255, 98, 127),
+				color_1 = r116(85, 130, 215),
 				color_transparency_1 = 0,
-				color_2 = r116(255, 98, 127),
+				color_2 = r116(85, 130, 215),
 				color_transparency_2 = 0,
 				outline = false,
 				outline_color = r116(0, 0, 0),
@@ -9935,9 +9770,9 @@ do
 					icon_color = r116(255, 255, 255),
 					icon_transparency = 0,
 					highlight_self_body = false,
-					self_color = r116(255, 98, 127),
+					self_color = r116(85, 130, 215),
 					self_transparency = 0,
-					self_color_image = r116(255, 98, 127),
+					self_color_image = r116(85, 130, 215),
 					self_transparency_image = 0,
 				},
 				item = {
@@ -10322,8 +10157,8 @@ do
 end
 
 if r351.is_debug() then
-	print("[WaffenWare:PD] loading cheat functions")
-	print("[WaffenWare:PD] utility")
+-- quiet
+-- quiet
 	r337(0.15)
 end
 
@@ -10725,7 +10560,7 @@ r351.setup_child_added = function()
 end
 
 if r351.is_debug() then
-	print("[WaffenWare:PD] visual")
+-- quiet
 	r337(0.15)
 end
 
@@ -13852,9 +13687,9 @@ r354.update_viewmodel = function()
 	s35 = s35 or r7("Highlight", {
 		Enabled = false,
 		DepthMode = Enum.HighlightDepthMode.Occluded,
-		FillColor = r116(255, 98, 127),
+		FillColor = r116(85, 130, 215),
 		FillTransparency = 0,
-		OutlineColor = r116(255, 98, 127),
+		OutlineColor = r116(85, 130, 215),
 		OutlineTransparency = 0,
 		Parent = s33,
 	})
@@ -13927,7 +13762,7 @@ r354.desync_visualizer = function()
 				local s12 = r7("BoxHandleAdornment", {
 					Adornee = s11_1,
 					Size = s4_1.Size,
-					Color3 = r116(255, 98, 127),
+					Color3 = r116(85, 130, 215),
 					Transparency = 0,
 					AlwaysOnTop = true,
 					ZIndex = 1,
@@ -14101,8 +13936,8 @@ do
 
 		r379.snapline_gradient = r7("UIGradient", {
 			Color = r299({
-				r300(0, r116(255, 98, 127)),
-				r300(1, r116(203, 79, 104)),
+				r300(0, r116(85, 130, 215)),
+				r300(1, r116(50, 90, 160)),
 			}),
 			Parent = r379.snapline_holder,
 		})
@@ -14148,8 +13983,8 @@ do
 
 		r378.fov_fill_gradient = r7("UIGradient", {
 			Color = r299({
-				r300(0, r116(255, 98, 127)),
-				r300(s5, r116(203, 79, 104)),
+				r300(0, r116(85, 130, 215)),
+				r300(s5, r116(50, 90, 160)),
 			}),
 			Parent = r378.fov_fill,
 		})
@@ -14168,8 +14003,8 @@ do
 
 		r378.fill_gradient = r7("UIGradient", {
 			Color = r299({
-				r300(0, r116(255, 98, 127)),
-				r300(1, r116(203, 79, 104)),
+				r300(0, r116(85, 130, 215)),
+				r300(1, r116(50, 90, 160)),
 			}),
 			Parent = r378.fill_ui_stroke,
 		})
@@ -14208,7 +14043,7 @@ do
 
 		r378.glow_gradient = r7("UIGradient", {
 			Color = r299({
-				r300(0, r116(255, 98, 127)),
+				r300(0, r116(85, 130, 215)),
 				r300(1, r116(203, s8, 104)),
 			}),
 			Transparency = r301({
@@ -15651,7 +15486,7 @@ do
 	end
 
 	if r351.is_debug() then
-		print("[WaffenWare:PD] hooking")
+	-- quiet
 		r337(0.15)
 	end
 
@@ -15831,7 +15666,7 @@ do
 	end
 
 	if r351.is_debug() then
-		print("[WaffenWare:PD] loops")
+	-- quiet
 		r337(0.15)
 	end
 
@@ -16783,15 +16618,19 @@ do
 	end
 
 	local ALIASES = {
-		-- Combat / aiming (kept)
+		-- Aiming
 		SilentAim = "combat.aiming.silent_aim",
 		AimAssist = "combat.aiming.aim_assist.enabled",
 		AimAssistBind = "combat.aiming.aim_assist.bind",
 		AimAssistType = "combat.aiming.aim_assist.type",
 		AimAssistSmooth = "combat.aiming.aim_assist.smoothness",
 		AutoShoot = "combat.aiming.auto_shoot.enabled",
+		AutoShootDelay = "combat.aiming.auto_shoot.delay",
+		AutoShootInterval = "combat.aiming.auto_shoot.interval",
 		WallCheck = "combat.aiming.wall_check",
 		DeadCheck = "combat.aiming.dead_check",
+		MaxDistanceEnabled = "combat.aiming.max_distance.enabled",
+		MaxDistance = "combat.aiming.max_distance.value",
 		HitChance = "combat.aiming.hitchance",
 		FOVRadius = "combat.aiming.fov_radius",
 		TargetPlayers = "combat.aiming.target_players",
@@ -16800,10 +16639,11 @@ do
 		TargetFriendlies = "combat.aiming.target_friendlies",
 		PrioritizeEnemies = "combat.aiming.prioritize_enemies",
 		TargetingType = "combat.aiming.targeting_type",
-		-- Gun mods (kept)
+		-- Gun mods
 		NoRecoil = "combat.gun_mods.no_recoil",
 		NoSway = "combat.gun_mods.no_sway",
 		NoSpread = "combat.gun_mods.remove_spread",
+		RemoveSpread = "combat.gun_mods.remove_spread",
 		Wallbang = "combat.gun_mods.wallbang",
 		InstantAim = "combat.gun_mods.instant_aim",
 		InstantBullet = "combat.gun_mods.instant_bullet",
@@ -16816,34 +16656,52 @@ do
 		RapidKnifeRate = "combat.gun_mods.rapid_knife.rate",
 		UnlockFiremodes = "combat.gun_mods.unlock_firemodes",
 		DoubleTap = "combat.gun_mods.double_tap",
-		RemoveSpread = "combat.gun_mods.remove_spread",
 		RemoveMuzzle = "combat.gun_mods.remove_muzzle_effects",
 		RemoveSprintAnim = "combat.gun_mods.remove_sprint_animation",
 		RemoveObstructions = "combat.gun_mods.remove_obstructions",
-		-- Resolvers / peek (kept, PD-specific)
+		-- Resolvers
+		UseSit = "combat.resolvers.use_sit",
 		ServerDesync = "combat.resolvers.server_desync_resolver.enabled",
 		UndergroundResolver = "combat.resolvers.underground_resolver.enabled",
+		UndergroundDepth = "combat.resolvers.underground_resolver.depth",
 		Peek = "combat.resolvers.peek.enabled",
+		PeekHeight = "combat.resolvers.peek.height",
 		TpPeek = "combat.resolvers.tp_peek.enabled",
-		-- Movement / misc (kept)
+		TpPeekHeight = "combat.resolvers.tp_peek.height",
+		-- Movement
 		Speedhack = "misc.movement.speedhack.enabled",
 		SpeedhackValue = "misc.movement.speedhack.value",
 		Jumphack = "misc.movement.jumphack.enabled",
 		JumphackValue = "misc.movement.jumphack.value",
 		Flyhack = "misc.movement.flyhack.enabled",
-		Nofall = "misc.nofall.enabled",
-		ItemAura = "misc.item_aura.enabled",
-		ItemAuraRange = "misc.item_aura.range",
+		FlyHorizontal = "misc.movement.flyhack.speed_horizontal",
+		FlyVertical = "misc.movement.flyhack.speed_vertical",
+		GravityEnabled = "misc.movement.gravity.enabled",
+		GravityValue = "misc.movement.gravity.value",
+		MaxSlope = "misc.movement.max_slope_angle.enabled",
+		MaxSlopeValue = "misc.movement.max_slope_angle.value",
+		LongJump = "misc.movement.long_jump.enabled",
+		LongJumpForward = "misc.movement.long_jump.forward_force",
+		LongJumpUp = "misc.movement.long_jump.upward_force",
 		Jesus = "misc.movement.jesus",
 		NoDrown = "misc.movement.no_drown",
 		RemoveJumpCooldown = "misc.movement.remove_jump_cooldown",
-		LongJump = "misc.movement.long_jump.enabled",
+		RemoveWaterPhysics = "misc.movement.remove_water_physics",
+		Nofall = "misc.nofall.enabled",
+		ItemAura = "misc.item_aura.enabled",
+		ItemAuraRange = "misc.item_aura.range",
+		ItemAuraInterval = "misc.item_aura.interval",
 		MultiUse = "misc.multi_use.enabled",
-		-- Overlays / ESP / floating panels intentionally omitted (WW owns or does not want)
+		MultiUseTimes = "misc.multi_use.times",
+		-- Desync
+		DesyncToggle = "misc.desync.desync_toggle",
+		ClientDesync = "misc.desync.client_desync",
+		PosSpoof = "misc.desync.position_spoofer.enabled",
+		RotSpoof = "misc.desync.rotation_spoofer.enabled",
 	}
 
 	if type(r384) ~= "table" then
-		warn("[WaffenWare:PD] Backend failed: feature state missing (r384)")
+		-- quiet
 		getgenv().WW_PD = { Ready = false, Error = "r384 missing" }
 		getgenv().WW_PD_Loading = nil
 		return
@@ -16912,5 +16770,5 @@ do
 	}
 
 	getgenv().WW_PD_Loading = nil
-	print("[WaffenWare:PD] Backend ready — WW_PD.Set / WW_PD.Get (UI suppressed)")
+-- quiet
 end
